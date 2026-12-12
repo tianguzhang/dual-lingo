@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="stylesheet" href="options.css" />
+    <title>双译 · 设置</title>
+  </head>
+  <body>
+    <div class="shell">
+      <aside class="side">
+        <div class="side-brand">
+          <span class="logo">双</span>
+          <div>
+            <b>双译</b>
+            <small>用自己的模型翻译</small>
+          </div>
+        </div>
+
+        <nav class="nav" id="nav">
+          <p class="nav-group">基础功能</p>
+          <a href="#general" data-panel="general">基本设置</a>
+
+          <p class="nav-group">翻译入口</p>
+          <a href="#selection" data-panel="selection">划词翻译</a>
+          <a href="#hover" data-panel="hover">悬停取词</a>
+
+          <p class="nav-group">服务与能力</p>
+          <a href="#service" data-panel="service">翻译服务</a>
+          <a href="#expert" data-panel="expert">AI 专家</a>
+          <a href="#terms" data-panel="terms">AI 术语库</a>
+          <a href="#refine" data-panel="refine">AI 精翻</a>
+
+          <p class="nav-group">进阶</p>
+          <a href="#prompt" data-panel="prompt">提示词</a>
+          <a href="#cache" data-panel="cache">缓存与诊断</a>
+
+          <p class="nav-group">更多</p>
+          <a href="#io" data-panel="io">导入 / 导出</a>
+          <a href="#about" data-panel="about">关于</a>
+        </nav>
+
+        <div class="side-foot">
+          <span class="dot" id="sideDot"></span>
+          <span id="sideStatus">检查中…</span>
+        </div>
+      </aside>
+
+      <main class="main">
+        <header class="page-head">
+          <h1 id="pageTitle">基本设置</h1>
+          <p class="sub" id="pageSub">语言、样式与页面扫描的基本行为</p>
+        </header>
+
+        <!-- 基本设置 -->
+        <section class="panel" data-panel="general">
+          <div class="card">
+            <h2>语言与样式</h2>
+            <div class="grid">
+              <label class="field">
+                <span>默认目标语言</span>
+                <select id="targetLang">
+                  <option value="zh-CN">简体中文</option>
+                  <option value="zh-TW">繁体中文</option>
+                  <option value="en">English</option>
+                  <option value="ja">日本語</option>
+                  <option value="ko">한국어</option>
+                  <option value="fr">Français</option>
+                  <option value="de">Deutsch</option>
+                  <option value="es">Español</option>
+                  <option value="ru">Русский</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>译文样式</span>
+                <select id="theme">
+                  <option value="underline">虚线下划线</option>
+                  <option value="dashed">左侧竖线</option>
+                  <option value="grey">灰色文字</option>
+                  <option value="highlight">高亮底色</option>
+                  <option value="block">浅色块</option>
+                  <option value="plain">纯文本</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>懒加载触发距离（屏）</span>
+                <input type="number" id="lazyScreens" min="0" max="5" step="0.5" />
+              </label>
+              <label class="field">
+                <span>最小翻译长度（字符）</span>
+                <input type="number" id="minChars" min="1" max="50" step="1" />
+              </label>
+            </div>
+            <label class="check">
+              <input type="checkbox" id="onlyTranslation" />
+              <span>默认仅显示译文（实验性，个别单页应用可能异常）</span>
+            </label>
+          </div>
+        </section>
+
+        <!-- 划词翻译 -->
+        <section class="panel" data-panel="selection">
+          <div class="card">
+            <h2>划词翻译</h2>
+            <p class="note">选中文字后浮出一个小「译」，点开是 翻译 / 解释 / 润色 / 摘要。</p>
+            <label class="check">
+              <input type="checkbox" id="selectionOn" />
+              <span>启用划词翻译</span>
+            </label>
+            <label class="field">
+              <span>解释 / 润色 / 摘要走哪个服务</span>
+              <select id="auxService"></select>
+            </label>
+            <p class="note">留空则与正文用同一个服务。云模型更便宜时，可以单独指定。</p>
+          </div>
+        </section>
+
+        <!-- 悬停取词 -->
+        <section class="panel" data-panel="hover">
+          <div class="card">
+            <h2>悬停取词</h2>
+            <p class="note">
+              按住 <b>Alt</b>，把鼠标停在词上约 0.3 秒，光标旁弹出译词；不按 Alt 不触发。
+            </p>
+            <label class="check">
+              <input type="checkbox" id="hoverTranslate" />
+              <span>启用悬停取词（Alt + 悬停）</span>
+            </label>
+            <p class="note">英文按词取，中文取光标前后约 5 个字；同页同词只请求一次。</p>
+          </div>
+        </section>
+
+        <!-- 翻译服务 -->
+        <section class="panel" data-panel="service">
+          <div class="card">
+            <div class="card-head">
+              <h2>本地模型</h2>
+              <button class="btn" id="detectLocal">重新检测</button>
+            </div>
+            <p class="note">
+              自动扫描 Ollama 11434、LM Studio 1234、llama.cpp 8080、vLLM 8000。缺模型可以在这里装。
+            </p>
+            <div id="localList" class="local-list"></div>
+            <div class="bar"><i id="pullBar"></i></div>
+            <div class="note" id="pullMsg"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>翻译服务</h2>
+              <button class="btn" id="addService">+ 添加服务</button>
+            </div>
+            <div id="services"></div>
+          </div>
+        </section>
+
+        <!-- AI 专家 -->
+        <section class="panel" data-panel="expert">
+          <div class="card">
+            <div class="card-head">
+              <h2>AI 专家</h2>
+              <button class="btn" id="addExpert">+ 新建专家</button>
+            </div>
+            <p class="note">专家只追加一段「翻译风格」，不动核心规则。选中项对之后的所有翻译生效。</p>
+            <div id="experts"></div>
+          </div>
+        </section>
+
+        <!-- AI 术语库 -->
+        <section class="panel" data-panel="terms">
+          <div class="card">
+            <div class="card-head">
+              <h2>AI 术语库</h2>
+              <button class="btn" id="addGlossary">+ 新建术语库</button>
+            </div>
+            <p class="note">
+              术语命中后先替换成占位符再送审，回包还原成你指定的译法——模型没有机会译错。
+            </p>
+            <div id="glossaries"></div>
+          </div>
+        </section>
+
+        <!-- AI 精翻 -->
+        <section class="panel" data-panel="refine">
+          <div class="card">
+            <div class="card-head">
+              <h2>AI 精翻</h2>
+              <span class="tag soft">本地模型也能用</span>
+            </div>
+            <p class="note">
+              开译前先通读这一页（标题、小标题、开头正文），生成页面概要与术语表，再带进每一批翻译。
+              同一页里的术语不会前后打架，语气也不会一段一个样。
+            </p>
+            <label class="check">
+              <input type="checkbox" id="refineOn" />
+              <span>启用 AI 精翻（每页多一次「通读」请求）</span>
+            </label>
+            <label class="field small">
+              <span>通读长度（字符）</span>
+              <input type="number" id="refineChars" min="300" max="4000" step="100" />
+            </label>
+            <dl class="hint-box">
+              <dt>和前文参考的区别</dt>
+              <dd><b>前文参考</b>：译第 N 段时带上第 N-1 段的原文+译文，管相邻段落。</dd>
+              <dd><b>AI 精翻</b>：开译前先看整页，管整页用同一套说法。</dd>
+              <dd>两者可同开。前者几乎零开销，后者每页固定多一次请求（本地 1.8B 约 0.6–1.5 秒）。</dd>
+            </dl>
+          </div>
+        </section>
+
+        <!-- 提示词 -->
+        <section class="panel" data-panel="prompt">
+          <div class="card">
+            <h2>前文参考</h2>
+            <div class="inline">
+              <label class="check">
+                <input type="checkbox" id="enableContext" />
+                <span>把上一段「原文 + 译文」作为参考</span>
+              </label>
+              <label class="field small">
+                <span>长度</span>
+                <input type="number" id="contextChars" min="100" max="1500" step="50" />
+              </label>
+            </div>
+            <p class="note">
+              只给「自然上文」对 1.8B 级模型几乎无效；给「原文 + 译文」成对参考，才会稳定沿用既有术语。
+            </p>
+          </div>
+
+          <div class="card">
+            <h2>提示词</h2>
+            <p class="note">
+              可用变量：<code>{{to}}</code> 目标语言、<code>{{from}}</code> 源语言、<code>{{text}}</code> 待译文本。
+              小模型建议保持简短。
+            </p>
+            <label class="field">
+              <span>系统提示词</span>
+              <textarea id="systemPrompt" rows="8"></textarea>
+            </label>
+            <label class="field">
+              <span>用户提示词</span>
+              <textarea id="userPrompt" rows="5"></textarea>
+            </label>
+          </div>
+        </section>
+
+        <!-- 缓存 -->
+        <section class="panel" data-panel="cache">
+          <div class="card">
+            <h2>翻译缓存</h2>
+            <div class="inline">
+              <label class="check">
+                <input type="checkbox" id="cacheEnabled" />
+                <span>启用翻译缓存</span>
+              </label>
+              <label class="field small">
+                <span>保留</span>
+                <input type="number" id="cacheDays" min="1" max="365" step="1" />
+              </label>
+              <span class="note-inline">天</span>
+            </div>
+            <p class="note">命中缓存不发请求，整页二次翻译通常在 200 ms 量级。</p>
+            <div class="inline">
+              <button class="btn" id="clearCache">清空缓存</button>
+              <span class="msg" id="cacheMsg"></span>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>诊断</h2>
+            <p class="note">
+              译文没出现时按顺序查：服务是否在跑 →「翻译服务」页点「测试」→ 页面是否禁止注入（扩展商店、内部页不行）→ 是否开了「仅译文」。
+            </p>
+            <div class="inline">
+              <button class="btn" id="openTestPage">打开测试页</button>
+              <span class="msg" id="diagMsg"></span>
+            </div>
+          </div>
+        </section>
+
+        <!-- 导入导出 -->
+        <section class="panel" data-panel="io">
+          <div class="card">
+            <h2>备份与迁移</h2>
+            <p class="note">
+              导出一个 JSON：服务、专家、术语库、提示词、所有开关。不含翻译缓存，也不含浏览记录。
+            </p>
+            <div class="inline">
+              <button class="btn" id="exportBtn">导出配置</button>
+              <button class="btn" id="importBtn">导入配置</button>
+              <input type="file" id="importFile" accept="application/json,.json" hidden />
+              <span class="msg" id="ioMsg"></span>
+            </div>
+          </div>
+        </section>
+
+        <!-- 关于 -->
+        <section class="panel" data-panel="about">
+          <div class="card">
+            <h2>双译</h2>
+            <p class="note">
+              不设会员墙的网页双语翻译扩展：模型地址自己填，API Key 自己管，译文只走你指定的服务。
+            </p>
+            <ul class="about-list">
+              <li><b>版本</b><span id="aboutVersion">—</span></li>
+              <li><b>翻译链路</b><span>页面 → 扩展 → 你的模型服务，没有中间网关</span></li>
+              <li><b>缓存</b><span>IndexedDB，存在本机，随时可清空</span></li>
+              <li><b>没有做的</b><span>会员校验、用量上报、远端下发配置</span></li>
+              <li><b>开源</b><span><a href="https://github.com/tianguzhang/dual-lingo" target="_blank" rel="noreferrer">github.com/tianguzhang/dual-lingo</a> · AGPL-3.0</span></li>
+            </ul>
+          </div>
+        </section>
+
+        <footer class="save-bar">
+          <button class="primary" id="save">保存设置</button>
+          <span class="msg" id="saveMsg"></span>
+        </footer>
+      </main>
+    </div>
+
+    <script src="options.js"></script>
+  </body>
+</html>

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="stylesheet" href="popup.css" />
+    <title>双译</title>
+  </head>
+  <body>
+    <header class="top">
+      <div class="brand">
+        <span class="logo">双</span>
+        <b>双译</b>
+        <span class="dot" id="dot" title="当前页状态"></span>
+      </div>
+      <button class="icon" id="openOptions" title="设置">⚙</button>
+    </header>
+
+    <div class="pair">
+      <select id="sourceLang" aria-label="源语言">
+        <option value="auto">自动检测</option>
+        <option value="en">English</option>
+        <option value="ja">日本語</option>
+        <option value="ko">한국어</option>
+        <option value="fr">Français</option>
+        <option value="de">Deutsch</option>
+        <option value="es">Español</option>
+        <option value="ru">Русский</option>
+        <option value="zh-CN">简体中文</option>
+        <option value="zh-TW">繁體中文</option>
+      </select>
+      <button class="swap" id="swap" title="交换语言">⇄</button>
+      <select id="targetLang" aria-label="目标语言">
+        <option value="zh-CN">简体中文</option>
+        <option value="zh-TW">繁體中文</option>
+        <option value="en">English</option>
+        <option value="ja">日本語</option>
+        <option value="ko">한국어</option>
+        <option value="fr">Français</option>
+        <option value="de">Deutsch</option>
+        <option value="es">Español</option>
+        <option value="ru">Русский</option>
+      </select>
+    </div>
+
+    <button class="primary" id="toggle">翻译 <span class="kbd">Alt+A</span></button>
+    <p class="stat" id="stat"></p>
+
+    <div class="tiles" id="grid">
+      <button class="tile" id="tileSelect"><b>划词翻译</b><span>选中即译</span></button>
+      <button class="tile" id="tileText"><b>文本翻译</b><span>粘贴一段</span></button>
+      <button class="tile" id="tileHover"><b>悬停取词</b><span>Alt + 划过</span></button>
+      <button class="tile" id="tileOnly"><b>仅译文</b><span>隐藏原文</span></button>
+    </div>
+
+    <div class="textbox" id="textbox" hidden>
+      <textarea id="srcText" rows="4" placeholder="粘贴文本，Ctrl+Enter 翻译"></textarea>
+      <div class="out" id="outText"></div>
+    </div>
+
+    <details class="adv" id="adv">
+      <summary>模型与增强</summary>
+      <div class="adv-body">
+        <label class="row">
+          <span>服务</span>
+          <select id="service"></select>
+        </label>
+        <label class="row">
+          <span>专家</span>
+          <select id="expert"></select>
+        </label>
+        <div class="row">
+          <span>增强</span>
+          <div class="pills">
+            <label class="pill" title="先通读全文，再带背景和术语翻译">
+              <input type="checkbox" id="refineOn" />
+              <span>AI 精翻</span>
+            </label>
+            <label class="pill" title="按术语库锁定译法">
+              <input type="checkbox" id="termsOn" />
+              <span>术语库</span>
+            </label>
+          </div>
+        </div>
+      </div>
+    </details>
+
+    <p class="msg" id="msg"></p>
+
+    <script src="popup.js"></script>
+  </body>
+</html>
