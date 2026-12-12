@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>双译 · 隐私政策 / Privacy Policy</title>
+    <style>
+      :root { color-scheme: light dark; }
+      body {
+        max-width: 720px;
+        margin: 0 auto;
+        padding: 48px 22px 80px;
+        font: 15px/1.75 -apple-system, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+        color: #1c1f26;
+        background: #fff;
+      }
+      h1 { font-size: 24px; margin: 0 0 6px; }
+      h2 { font-size: 16px; margin: 30px 0 8px; }
+      .date { color: #8a93a5; font-size: 13px; margin-bottom: 26px; }
+      ul { padding-left: 20px; }
+      li { margin: 4px 0; }
+      code { background: #f2f4f7; border-radius: 4px; padding: 1px 5px; font-size: 13px; }
+      hr { border: 0; border-top: 1px solid #e8eaee; margin: 40px 0; }
+      .en { color: #4b5361; }
+      @media (prefers-color-scheme: dark) {
+        body { background: #16181d; color: #e6e8ec; }
+        code { background: #242933; }
+        hr { border-color: #2a2e36; }
+        .en { color: #aeb5c0; }
+      }
+    </style>
+  </head>
+  <body>
+    <h1>双译 · 隐私政策</h1>
+    <p class="date">最后更新：2026-12-12</p>
+
+    <p>双译（Dual Lingo，以下简称「本扩展」）是一个完全在本地运行的浏览器扩展。</p>
+
+    <h2>我们不收集任何数据</h2>
+    <ul>
+      <li>没有账号系统，不需要登录；</li>
+      <li>没有统计分析、崩溃上报、广告或任何形式的使用数据上传；</li>
+      <li>没有远端配置下发，扩展行为完全由本地代码与你的设置决定；</li>
+      <li>不读取浏览历史，不记录你访问过哪些网站。</li>
+    </ul>
+
+    <h2>数据存在哪里</h2>
+    <ul>
+      <li>设置、服务地址、API Key、术语库、AI 专家：保存在 <code>chrome.storage.local</code>，只在本机；</li>
+      <li>翻译缓存：保存在 IndexedDB，只在本机，可在设置页一键清空；</li>
+      <li>导出的配置文件由你自行保存，扩展不会上传。</li>
+    </ul>
+
+    <h2>数据发往哪里</h2>
+    <ul>
+      <li>翻译时，当前页面的可见文本会发送到<strong>你自己配置的模型服务</strong>（例如本机 <code>http://127.0.0.1:11434</code>，或你填写的云端 OpenAI 兼容接口）；</li>
+      <li>扩展本身不经过任何中间服务器，开发者看不到你的内容；</li>
+      <li>若你使用第三方云服务，该服务适用其自身的隐私政策。</li>
+    </ul>
+
+    <h2>权限用途</h2>
+    <ul>
+      <li><code>&lt;all_urls&gt;</code>：在网页中注入译文，只读取当前页面可见文本；</li>
+      <li><code>storage</code>：保存设置与缓存；</li>
+      <li><code>contextMenus</code>：提供右键翻译入口；</li>
+      <li><code>activeTab</code> / <code>scripting</code>：在你点击图标或按快捷键时向当前页注入脚本。</li>
+    </ul>
+
+    <h2>联系方式</h2>
+    <p>通过 <a href="https://github.com/tianguzhang/dual-lingo/issues">GitHub Issues</a> 反馈。</p>
+
+    <hr />
+
+    <h1 class="en">Privacy Policy</h1>
+    <p class="en">Dual Lingo is a browser extension that runs entirely on your machine. <strong>We collect no data.</strong> There is no account, no analytics, no crash reporting, no ads, no remote configuration, and no browsing-history access.</p>
+    <p class="en">Settings, API keys, glossaries and experts are stored in <code>chrome.storage.local</code>; translation cache lives in IndexedDB. Both stay on your device and can be cleared at any time.</p>
+    <p class="en">The visible text of the page you translate is sent only to the model endpoint <strong>you configure</strong>. The extension has no backend; the developer cannot see your content. Third-party endpoints you choose are governed by their own policies.</p>
+    <p class="en">Permissions: <code>&lt;all_urls&gt;</code> to inject translations into pages, <code>storage</code> for settings and cache, <code>contextMenus</code> for the right-click entry, <code>activeTab</code>/<code>scripting</code> to inject on user action.</p>
+  </body>
+</html>
