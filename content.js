@@ -496,7 +496,7 @@
       used.add(k);
       return h;
     });
-    el.innerHTML = html;
+    el.innerHTML = html.replace(/`([^`\n]{1,80})`/g, '<code>$1</code>');
 
     // 占位符已经被译文的 HTML 重建出来了，原来的那个就藏掉，否则一行里会出现两份
     if (state.onlyTranslation && p.phMap && used.size) {
