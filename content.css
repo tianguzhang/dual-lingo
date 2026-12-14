@@ -1,30 +1,95 @@
 /* ============================================================
    双译 · 注入样式（只在页面内生效）
+
+   两条铁律：
+   1. 默认 display 必须是 inline —— 译文一旦默认成 block，塞进 <a>/<button>/<td>
+      就会强制换行、撑高行高，整页布局立刻散架。
+   2. 不包裹原文、不动原元素的 display/position/width，
+      只往文本流末尾追加一个 <font>。
    ============================================================ */
 
 .bt-target {
-  display: block;
-  margin-top: 0.35em;
-  font-size: 0.94em;
-  line-height: 1.55;
+  display: inline;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  font-size: 0.92em;
   font-weight: normal;
   font-style: normal;
+  line-height: inherit;
   text-align: inherit;
-  color: inherit;
-  opacity: 0.94;
+  text-indent: 0;
+  text-transform: none;
+  text-decoration: none;
+  letter-spacing: normal;
+  word-spacing: normal;
   white-space: normal;
   word-break: break-word;
-  text-indent: 0;
-  letter-spacing: normal;
+  overflow-wrap: anywhere;
+  color: inherit;
+  opacity: 0.88;
+  vertical-align: baseline;
   direction: inherit;
   unicode-bidi: isolate;
   cursor: inherit;
   transition: opacity 0.15s ease;
 }
 
-.bt-target.bt-outer {
-  margin: 0.25em 0 0.6em;
-  padding: 0;
+/* 整段译文：另起一行，但仍然是文本流里的 inline-block，
+   不用 display:block —— 后者在 flex/grid 父容器里会被拉伸或占格 */
+.bt-target.bt-block {
+  display: block;
+  margin: 0.28em 0 0;
+  width: auto;
+  max-width: 100%;
+}
+
+/* 导航 / 按钮 / 面包屑：跟着文字走，宁可换行也不撑宽按钮 */
+.bt-target.bt-inline {
+  display: inline;
+  margin-left: 0.4em;
+  font-size: 0.84em;
+  opacity: 0.72;
+  white-space: normal;
+}
+
+/* 标题里压小，否则 h1 里再出现一行 h1 会非常突兀 */
+h1 > .bt-target.bt-block {
+  font-size: 0.46em;
+  margin-top: 0.3em;
+  opacity: 0.82;
+}
+h2 > .bt-target.bt-block {
+  font-size: 0.56em;
+}
+h3 > .bt-target.bt-block {
+  font-size: 0.66em;
+}
+h4 > .bt-target.bt-block,
+h5 > .bt-target.bt-block,
+h6 > .bt-target.bt-block {
+  font-size: 0.78em;
+}
+
+/* 表格：单元格窄，译文再收一点，避免把行撑成两行高 */
+td > .bt-target,
+th > .bt-target,
+td .bt-target.bt-block,
+th .bt-target.bt-block {
+  font-size: 0.86em;
+  margin-top: 0.2em;
+  line-height: 1.45;
+}
+
+/* 按钮里空间最紧：再小一档，且必须允许换行 */
+button .bt-target,
+button.bt-target,
+input + .bt-target {
+  font-size: 0.8em;
+  margin-left: 0.3em;
+  opacity: 0.8;
 }
 
 .bt-target a,
@@ -43,52 +108,34 @@
   background: rgba(127, 127, 127, 0.14);
 }
 
-/* 标题里的译文需要压小，否则版式会炸 */
-h1 > .bt-target,
-h1 > .bt-src + .bt-target {
-  font-size: 0.5em;
-  margin-top: 0.3em;
-}
-h2 > .bt-target {
-  font-size: 0.58em;
-}
-h3 > .bt-target {
-  font-size: 0.66em;
-}
-h4 > .bt-target,
-h5 > .bt-target,
-h6 > .bt-target {
-  font-size: 0.78em;
-}
-
-/* 加载中 */
+/* 加载中：只做呼吸，不占额外高度 */
 .bt-target.bt-loading {
-  opacity: 0.45;
+  opacity: 0.4;
   animation: bt-pulse 1.1s ease-in-out infinite;
-  font-size: 0.85em;
-  letter-spacing: 2px;
+  font-size: 0.8em;
+  letter-spacing: 1px;
 }
 
 @keyframes bt-pulse {
   0%,
   100% {
-    opacity: 0.28;
+    opacity: 0.25;
   }
   50% {
-    opacity: 0.6;
+    opacity: 0.55;
   }
 }
 
 /* 失败 */
 .bt-target.bt-error {
   opacity: 1;
-  font-size: 0.85em;
+  font-size: 0.8em;
   color: #d9534f;
   cursor: pointer;
   text-decoration: underline dotted;
 }
 
-/* 仅译文模式：隐藏原文 */
+/* 仅译文：原文的文本节点被包进这个标签里 */
 .bt-src {
   display: none !important;
 }
@@ -97,12 +144,17 @@ h6 > .bt-target {
 
 html[data-bt-theme='underline'] .bt-target {
   border-bottom: 1px dashed rgba(120, 130, 150, 0.45);
-  padding-bottom: 0.15em;
+  padding-bottom: 0.1em;
 }
 
-html[data-bt-theme='dashed'] .bt-target {
+html[data-bt-theme='dashed'] .bt-target.bt-block {
   border-left: 3px solid rgba(90, 140, 255, 0.5);
   padding-left: 0.6em;
+}
+
+html[data-bt-theme='dashed'] .bt-target.bt-inline {
+  border-left: 2px solid rgba(90, 140, 255, 0.45);
+  padding-left: 0.35em;
 }
 
 html[data-bt-theme='grey'] .bt-target {
@@ -111,14 +163,20 @@ html[data-bt-theme='grey'] .bt-target {
 
 html[data-bt-theme='highlight'] .bt-target {
   background: rgba(255, 230, 120, 0.28);
-  padding: 0.12em 0.3em;
+  padding: 0 0.2em;
   border-radius: 3px;
 }
 
-html[data-bt-theme='block'] .bt-target {
+html[data-bt-theme='block'] .bt-target.bt-block {
   background: rgba(120, 140, 180, 0.08);
-  padding: 0.35em 0.6em;
+  padding: 0.25em 0.5em;
   border-radius: 4px;
+}
+
+html[data-bt-theme='block'] .bt-target.bt-inline {
+  background: rgba(120, 140, 180, 0.1);
+  padding: 0 0.25em;
+  border-radius: 3px;
 }
 
 html[data-bt-theme='plain'] .bt-target {
@@ -301,15 +359,16 @@ html[data-bt-theme='plain'] .bt-target {
   to { opacity: 1; transform: none; }
 }
 
-/* ---------- 导航项 / 按钮：译文跟着文字走 ---------- */
+/* ---------- 导航项 / 按钮：译文跟着文字走 ----------
+   bt-tag 是旧类名，已由 .bt-inline 取代，这里只留兼容样式 */
 .bt-target.bt-tag {
   display: inline;
   margin: 0 0 0 0.4em;
   padding: 0;
-  font-size: 0.92em;
+  font-size: 0.88em;
   line-height: inherit;
-  opacity: 0.82;
-  white-space: nowrap;
+  opacity: 0.78;
+  white-space: normal;
 }
 
 .bt-target.bt-loading.bt-tag {

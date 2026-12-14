@@ -757,7 +757,8 @@ async function translateUiBatch(service, batch, ctx) {
   const parts = [];
   const sys =
     `你是界面本地化译者。把用户给出的一条界面文案翻译成${ctx.toName}。` +
-    '只输出译文本身：不要解释，不要加引号，不要保留英文原文。';
+    '只输出译文本身：不要解释，不要加引号，不要保留英文原文。' +
+    '人名、用户名、仓库名、分支名、代码标识符、版本号一律原样返回，不要意译。';
   for (const it of batch) {
     const ask = async (strict) => {
       const raw = await chat(

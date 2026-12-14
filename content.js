@@ -41,9 +41,6 @@
     'contents', 'ruby', 'ruby-base', 'ruby-text'
   ]);
 
-  // 译文不能塞进这些容器里
-  const SURROUND_TAGS = new Set(['UL', 'OL', 'TR', 'TBODY', 'THEAD', 'TFOOT', 'TABLE', 'SELECT']);
-
   /* ---------------- 状态 ---------------- */
 
   const state = {
@@ -130,30 +127,52 @@
     const out = [];
     if (!root) return out;
 
-    /** 是不是「本身即文案」的短标签：导航项、按钮、面包屑 */
-    function isShortLabel(el, block) {
-      const t = (el.textContent || '').trim();
-      if (!t || t.length > 40) return false;
-      if (el.querySelector('p,div,li,ul,ol,h1,h2,h3,h4,table,section,article')) return false;
-      const host = block || el.parentElement;
-      if (!host) return false;
-      const hostText = (host.textContent || '').trim();
-      if (!hostText || hostText.length > 90) return false;
-      return t.length / hostText.length > 0.5;
-    }
-
-    /** 列表 / 工具栏里的短标签：每个都该单独成段 */
-    function isListLabel(el) {
+    /**
+     * 父容器是不是「标签栏」：导航、工具栏、按钮组、面包屑。
+     * 判据不是「子元素占父文本的比例」——导航里有 6 个链接时，
+     * 每个链接占比都只有 1/6，会全部漏判，这正是导航翻不了的原因。
+     */
+    function isLabelHost(el) {
       const p = el.parentElement;
       if (!p) return false;
-      if (/^(UL|OL|NAV|MENU|DL)$/.test(p.tagName)) return true;
-      for (const c of p.children) {
-        if (c === el) continue;
-        if ((c.tagName === 'A' || c.tagName === 'BUTTON') && (c.textContent || '').trim().length <= 40) {
-          return true;
-        }
+      if (/^(NAV|UL|OL|MENU|DL|TBODY|THEAD|TFOOT|TR)$/.test(p.tagName)) return true;
+      const d = displayOf(p);
+      if (/flex|grid|contents/.test(d)) return true;
+      // 父元素自身的直接文本很少 → 它是容器，不是句子
+      let own = '';
+      for (const n of p.childNodes) if (n.nodeType === 3) own += n.data;
+      return own.trim().length < 12;
+    }
+
+    /** 元素后面紧跟着正文？那它是句子的一部分，不是导航标签 */
+    function followedByProse(el) {
+      // 自身后面直接跟着文字
+      const sib = el.nextSibling;
+      if (sib && sib.nodeType === 3 && /\S/.test(sib.data)) return true;
+      // 被一个无语义的 span 包着，而 span 后面跟着文字（GitHub 的 commit-author）
+      const p = el.parentElement;
+      if (p && /^(SPAN|B|I|EM|STRONG|SMALL|FONT|CODE)$/.test(p.tagName)) {
+        const s2 = p.nextSibling;
+        if (s2 && s2.nodeType === 3 && /\S/.test(s2.data)) return true;
       }
       return false;
+    }
+
+    /** 是不是「本身即文案」的短标签：导航项、按钮、面包屑 */
+    function isShortLabel(el) {
+      const t = (el.textContent || '').trim();
+      if (!t || t.length > 40) return false;
+      if (el.querySelector('p,div,li,ul,ol,h1,h2,h3,h4,h5,h6,table,section,article,blockquote,pre,form')) {
+        return false;
+      }
+      // 「alex merged 9 commits」里的 alex 是句子成分，不是标签
+      if (followedByProse(el)) return false;
+      // 正文段落里的行内链接：父段落很长，绝不是导航标签
+      const par = el.parentElement;
+      if (par && /^(P|H1|H2|H3|H4|H5|H6|BLOCKQUOTE|TD|TH|DD|DT|FIGCAPTION)$/.test(par.tagName)) {
+        if ((par.textContent || '').trim().length > 60) return false;
+      }
+      return isLabelHost(el);
     }
 
     function visit(el, block, tokens) {
@@ -171,19 +190,21 @@
           }
           if (ATOMIC_TAGS.has(tag)) {
             // 导航项 / 按钮这类「一个链接就是一条文案」的元素要翻，
-            // 正文里的行内链接要原样保留——靠文本占比区分
-            const label = (tag === 'A' || tag === 'BUTTON') && isShortLabel(node, block);
+            // 正文里的行内链接要原样保留——靠「父级是不是标签容器」区分
+            const label = (tag === 'A' || tag === 'BUTTON') && isShortLabel(node);
             if (label) {
-              if (isListLabel(node)) {
-                const t = [];
-                out.push({ block: node, tokens: t });
-                visit(node, node, t);
-              } else {
-                visit(node, block, tokens);
-              }
+              const t = [];
+              out.push({ block: node, tokens: t });
+              visit(node, node, t);
               continue;
             }
-            if (tokens) tokens.push({ t: 'ph', el: node });
+            if (tokens) {
+              // 行内元素直接内联成文本：小模型守不住 @n# 占位符，一丢就在译文里留下缺口
+              let inline = (node.innerText || node.textContent || '').replace(/\s+/g, ' ').trim();
+              // 代码片段加反引号，模型才不会把 <iframe> 当成标签吃掉
+              if (inline && (tag === 'CODE' || tag === 'KBD' || tag === 'SAMP')) inline = '`' + inline + '`';
+              if (inline) tokens.push({ t: 'text', v: inline });
+            }
             continue;
           }
           if (isBlock(node)) {
@@ -241,6 +262,8 @@
     const probe = text.replace(/@\d+#/g, ' ').trim();
     if (probe.length < state.minChars) return null;
     if (!WORD_RE.test(probe)) return null;
+    // 纯小写短标识符（GitHub 用户名、分支名、文件名）：翻了只会变成「本杰明」
+    if (/^[a-z][a-z0-9._-]{1,19}$/.test(probe)) return null;
 
     // 导航项常带计数角标（"Pull requests 824"），把角标摘掉再送，模型更容易译对
     let sendText = text;
@@ -250,11 +273,31 @@
     }
 
     const phHtml = new Map();
-    for (const [id, el] of phPairs) phHtml.set(id, el.outerHTML);
+    const phEls = [];
+    const phMap = new Map();
+    for (const [id, el] of phPairs) {
+      // 占位符可能已被单独翻译过，快照时必须剔除里面的译文，否则正文会重复出现碎片
+      let html = el.outerHTML;
+      if (el.querySelector('.bt-target')) {
+        const c = el.cloneNode(true);
+        c.querySelectorAll('.bt-target, .bt-src').forEach((n) => n.remove());
+        html = c.outerHTML;
+      }
+      phHtml.set(id, html);
+      phEls.push(el);
+      phMap.set(id, el);
+    }
 
-    const uiLike =
-      !!(block && (block.tagName === 'A' || block.tagName === 'BUTTON' || block.tagName === 'SUMMARY')) ||
-      !!(block && block.tagName === 'LI' && text.length <= 40 && block.querySelector('a,button'));
+    const tag = block ? block.tagName : '';
+    // 译文怎么摆：inline = 跟着文字走；block = 另起一行，但不脱离文本流
+    let kind = 'block';
+    if (tag === 'A' || tag === 'BUTTON' || tag === 'SUMMARY') kind = 'inline';
+    else if (tag === 'LI') {
+      const direct = block.querySelector(':scope > a, :scope > button');
+      if (direct && (block.textContent || '').trim() === (direct.textContent || '').trim()) {
+        kind = 'inline';
+      }
+    }
 
     return {
       id: ++paraSeq,
@@ -262,8 +305,12 @@
       tokens,
       text: sendText,
       rawText: text,
-      ui: uiLike,
+      own: probe,
+      kind,
+      ui: kind === 'inline',
       phHtml,
+      phEls,
+      phMap,
       el: null,
       srcWrap: null,
       translation: null,
@@ -275,10 +322,22 @@
     if (!document.body) return [];
     const found = collect(document.body);
     const fresh = [];
+    const seen = new Set();
+    for (const it of found) seen.add(it.block);
+
     for (const { block, tokens } of found) {
       if (byBlock.has(block)) continue;
       const p = makePara(block, tokens);
       if (!p) continue;
+
+      // 壳容器：自己的文本几乎全部来自后代段落，再翻一遍就是整页重复
+      let childLen = 0;
+      for (const el of seen) {
+        if (el !== block && block.contains(el)) childLen += (el.textContent || '').trim().length;
+      }
+      const allLen = (block.textContent || '').trim().length;
+      if (allLen > 0 && childLen / allLen > 0.75) continue;
+
       byBlock.set(block, p);
       paras.push(p);
       fresh.push(p);
@@ -288,64 +347,130 @@
 
   /* ---------------- 渲染 ---------------- */
 
+  /**
+   * 把 inline 译文插到「文字末尾」而不是「元素末尾」。
+   * 导航项常带计数角标（Pull requests <span>824</span>），
+   * 直接 append 会排到 824 后面，看起来像两段数字在打架。
+   */
+  function insertAfterLastText(host, el) {
+    let last = null;
+    const walker = document.createTreeWalker(host, NodeFilter.SHOW_TEXT, null);
+    let n;
+    while ((n = walker.nextNode())) {
+      if (!n.data || !/\S/.test(n.data)) continue;
+      // 纯数字 / 符号的节点是角标，跳过，让译文停在它前面
+      if (/^[\s\d,.·()\[\]{}+\-–—%:：/|]*$/.test(n.data)) continue;
+      last = n;
+    }
+    if (last && last.parentNode) last.parentNode.insertBefore(el, last.nextSibling);
+    else host.appendChild(el);
+  }
+
+  /** 向上找到第一个「不是 flex/grid」的容器，译文挂在它下面才不会变成 flex item */
+  function flexSafeHost(block) {
+    let cur = block;
+    for (let i = 0; i < 4 && cur && cur.parentElement; i++) {
+      const d = displayOf(cur);
+      if (!/flex|grid|contents/.test(d)) return { host: cur, after: null };
+      const parent = cur.parentElement;
+      const pd = displayOf(parent);
+      if (!/flex|grid|contents/.test(pd)) return { host: parent, after: cur };
+      cur = parent;
+    }
+    return { host: block.parentElement, after: block };
+  }
+
   function ensureTarget(p) {
     if (p.el && p.el.isConnected) return p.el;
 
-    const el = document.createElement('span');
+    // 统一用 <font>：它是纯 inline 元素，不匹配任何 tag 选择器，
+    // 不会像 <div>/<span> 那样把 nav > a、p > strong 这类页面样式打断
+    const el = document.createElement('font');
     el.className = 'bt-target bt-loading';
     el.setAttribute('data-bt', '1');
     el.setAttribute('translate', 'no');
     el.setAttribute('lang', state.targetLang);
     el.textContent = '···';
 
-    let display = 'block';
-    try {
-      display = getComputedStyle(p.block).display || 'block';
-    } catch {
-      /* ignore */
-    }
+    const blk = p.block;
 
-    // 导航链接 / 按钮：译文塞进元素内部，跟着文字走，不破坏一行排列
-    if (p.block.tagName === 'A' || p.block.tagName === 'BUTTON' || p.block.tagName === 'SUMMARY') {
-      el.classList.add('bt-tag');
-      p.block.appendChild(el);
+    if (p.kind === 'inline') {
+      el.classList.add('bt-inline');
+      const host =
+        blk.tagName === 'LI'
+          ? blk.querySelector(':scope > a, :scope > button') || blk
+          : blk;
+      insertAfterLastText(host, el);
       p.el = el;
       return el;
     }
 
-    // 列表项里只有一个链接（GitHub 那种导航）：塞进链接里
-    if (p.block.tagName === 'LI') {
-      const a = p.block.querySelector(':scope > a, :scope > button');
-      if (a && (a.textContent || '').trim()) {
-        el.classList.add('bt-tag');
-        a.appendChild(el);
-        p.el = el;
-        return el;
-      }
-    }
-
-    const surround =
-      /flex|grid/.test(display) || SURROUND_TAGS.has(p.block.tagName);
-
-    if (surround) {
-      el.classList.add('bt-outer');
-      p.block.insertAdjacentElement('afterend', el);
+    el.classList.add('bt-block');
+    if (/flex|grid|contents/.test(displayOf(blk))) {
+      // 段落本身就是 flex/grid 容器：塞进去会变成 flex item，挤坏布局
+      const { host, after } = flexSafeHost(blk);
+      if (after) host.insertBefore(el, after.nextSibling);
+      else host.appendChild(el);
     } else {
-      el.classList.add('bt-inner');
-      p.block.appendChild(el);
+      blk.appendChild(el);
     }
     p.el = el;
     return el;
   }
 
-  function ensureSourceWrap(p) {
-    if (p.srcWrap || p.el?.classList.contains('bt-outer')) return;
-    const w = document.createElement('span');
-    w.className = 'bt-src';
-    const kids = Array.from(p.block.childNodes).filter((n) => n !== p.el);
-    for (const n of kids) w.appendChild(n);
-    p.block.insertBefore(w, p.block.firstChild);
-    p.srcWrap = w;
+  /**
+   * 仅译文：把原文的文本节点藏起来（不包裹元素节点）。
+   * 以前是把整个 p 的子节点塞进一个 span，p > strong 之类的选择器当场失效，
+   * flex 容器也会因为多了一层 wrapper 塌掉。
+   */
+  function hideSource(p) {
+    if (p.srcWrap || p.dropped) return;
+    const hidden = [];
+    const walker = document.createTreeWalker(p.block, NodeFilter.SHOW_TEXT, null);
+    const list = [];
+    let n;
+    while ((n = walker.nextNode())) {
+      if (!n.data || !/\S/.test(n.data)) continue;
+      if (n.parentElement && n.parentElement.closest('.bt-target')) continue;
+      list.push(n);
+    }
+    for (const node of list) {
+      const holder = document.createElement('font');
+      holder.className = 'bt-src';
+      holder.setAttribute('data-bt', '1');
+      node.parentNode.insertBefore(holder, node);
+      holder.appendChild(node);
+      hidden.push(holder);
+    }
+    p.srcWrap = { nodes: hidden };
+
+    // 文本被抽走后变成空壳的行内元素（徽章、图标链接）会留下一个灰块，一并收掉
+    const INLINE = new Set(['A', 'SPAN', 'CODE', 'B', 'I', 'EM', 'STRONG', 'SMALL', 'FONT', 'KBD', 'SAMP', 'ABBR', 'TIME']);
+    for (const el of p.block.querySelectorAll('*')) {
+      if (el.closest('.bt-target')) continue;
+      if (!INLINE.has(el.tagName)) continue;
+      if ((el.innerText || '').trim()) continue;
+      if (el.querySelector('img, svg, input, picture')) continue;
+      // 头像、图标这类近正方形的纯图形不要动
+      const box = el.getBoundingClientRect();
+      if (box.width <= 22 && box.height <= 22 && Math.abs(box.width - box.height) <= 5) continue;
+      el.classList.add('bt-src');
+    }
+  }
+
+  function showSource(p) {
+    // 已被译文还原、从而被临时隐藏的占位符元素也要还原（它们没有 data-bt 标记）
+    if (p.block) {
+      p.block.querySelectorAll('.bt-src:not([data-bt])').forEach((n) => n.classList.remove('bt-src'));
+    }
+    if (!p.srcWrap) return;
+    for (const holder of p.srcWrap.nodes) {
+      const parent = holder.parentNode;
+      if (!parent) continue;
+      while (holder.firstChild) parent.insertBefore(holder.firstChild, holder);
+      holder.remove();
+    }
+    p.srcWrap = null;
   }
 
   function fill(p, text) {
@@ -353,6 +478,8 @@
     const norm = (s) => String(s || '').replace(/[\s\p{P}]+/gu, '').toLowerCase();
     if (norm(text) === norm(p.text) || norm(text) === norm(p.rawText)) {
       removePara(p);
+      // 译文被丢弃（多半是代码标识符），原文必须留着，否则「仅译文」下会变成空白格
+      p.dropped = true;
       p.state = 'done';
       return;
     }
@@ -361,14 +488,25 @@
     el.removeAttribute('title');
     el.onclick = null;
 
+    const used = new Set();
     const html = escapeHtml(text).replace(/[@＠]\s*(\d+)\s*[#＃]/g, (m, d) => {
-      const h = p.phHtml.get(Number(d));
-      return h != null ? h : m;
+      const k = Number(d);
+      const h = p.phHtml.get(k);
+      if (h == null) return m;
+      used.add(k);
+      return h;
     });
     el.innerHTML = html;
 
+    // 占位符已经被译文的 HTML 重建出来了，原来的那个就藏掉，否则一行里会出现两份
+    if (state.onlyTranslation && p.phMap && used.size) {
+      for (const [k, node] of p.phMap) {
+        if (used.has(k)) node.classList.add('bt-src');
+      }
+    }
+
     p.translation = text;
-    if (state.onlyTranslation) ensureSourceWrap(p);
+    if (state.onlyTranslation) hideSource(p);
     translatedCount++;
   }
 
@@ -388,35 +526,17 @@
 
   function removePara(p) {
     if (p.el && p.el.parentNode) p.el.remove();
-    if (p.srcWrap) {
-      const w = p.srcWrap;
-      const parent = w.parentNode;
-      if (parent) {
-        while (w.firstChild) parent.insertBefore(w.firstChild, w);
-        w.remove();
-      }
-    }
+    showSource(p);
     p.el = null;
-    p.srcWrap = null;
-  }
-
-  function unwrapSource(p) {
-    if (!p.srcWrap) return;
-    const w = p.srcWrap;
-    const parent = w.parentNode;
-    if (parent) {
-      while (w.firstChild) parent.insertBefore(w.firstChild, w);
-      w.remove();
-    }
-    p.srcWrap = null;
   }
 
   function applyOnlyMode() {
     if (!state.enabled) return;
     for (const p of paras) {
       if (p.state !== 'done') continue;
-      if (state.onlyTranslation) ensureSourceWrap(p);
-      else unwrapSource(p);
+      if (p.dropped) continue;
+      if (state.onlyTranslation) hideSource(p);
+      else showSource(p);
     }
   }
 

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "双译 · 本地模型双语翻译",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "用自己的模型做网页双语对照翻译：Ollama / LM Studio / llama.cpp / 任意 OpenAI 兼容接口，无会员、无网关、无上报。",
   "homepage_url": "https://github.com/tianguzhang/dual-lingo",
   "permissions": ["storage", "contextMenus", "activeTab", "scripting"],
